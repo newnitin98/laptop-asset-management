@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+.codex-*
+npm-debug.log*
+source-data
+tests
+docs
+graphify
+db

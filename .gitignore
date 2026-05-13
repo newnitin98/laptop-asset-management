@@ -1,0 +1,14 @@
+node_modules
+.next
+.turbo
+coverage
+dist
+.env
+.env.local
+.env.demo
+.env.production
+.env.*.local
+prisma/dev.db
+*.log
+*.tsbuildinfo
+auth-cookies.txt

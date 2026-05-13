@@ -1,0 +1,704 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  description String?
+  isSystem    Boolean  @default(true) @map("is_system")
+  isActive    Boolean  @default(true) @map("is_active")
+  isDeleted   Boolean  @default(false) @map("is_deleted")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  users       User[]
+
+  @@index([isDeleted], map: "idx_roles_is_deleted")
+  @@map("roles")
+}
+
+model User {
+  id                String            @id @default(uuid()) @db.Uuid
+  roleId            String            @map("role_id") @db.Uuid
+  employeeId        String?           @unique @map("employee_id") @db.Uuid
+  name              String            @db.VarChar(200)
+  email             String            @unique @db.VarChar(200)
+  passwordHash      String?           @map("password_hash")
+  authProvider      String            @default("LOCAL") @map("auth_provider") @db.VarChar(50)
+  isActive          Boolean           @default(true) @map("is_active")
+  lastLoginAt       DateTime?         @map("last_login_at") @db.Timestamptz(6)
+  isDeleted         Boolean           @default(false) @map("is_deleted")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  approvalRequests  ApprovalRequest[] @relation("ApprovalRequestedBy")
+  resolvedApprovals ApprovalRequest[] @relation("ApprovalResolvedBy")
+  emailLogs         EmailLog[]
+  notifications     Notification[]
+  employee          Employee?         @relation(fields: [employeeId], references: [id])
+  role              Role              @relation(fields: [roleId], references: [id])
+
+  @@index([roleId], map: "idx_users_role")
+  @@index([isDeleted], map: "idx_users_is_deleted")
+  @@map("users")
+}
+
+model Client {
+  id           String     @id @default(uuid()) @db.Uuid
+  code         String     @unique @db.VarChar(50)
+  name         String     @db.VarChar(200)
+  type         ClientType @default(CLIENT)
+  contactEmail String?    @map("contact_email") @db.VarChar(200)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isActive     Boolean    @default(true) @map("is_active")
+  isDeleted    Boolean    @default(false) @map("is_deleted")
+  assets       Asset[]
+  employees    Employee[]
+
+  @@index([isDeleted], map: "idx_clients_is_deleted")
+  @@map("clients")
+}
+
+model Department {
+  id          String            @id @default(uuid()) @db.Uuid
+  code        String            @unique @db.VarChar(50)
+  name        String            @db.VarChar(100)
+  description String?
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted   Boolean           @default(false) @map("is_deleted")
+  assignments AssetAssignment[]
+  employees   Employee[]
+
+  @@index([isDeleted], map: "idx_departments_is_deleted")
+  @@map("departments")
+}
+
+model Location {
+  id          String            @id @default(uuid()) @db.Uuid
+  code        String            @unique @db.VarChar(50)
+  city        String            @db.VarChar(100)
+  region      String?           @db.VarChar(100)
+  country     String?           @db.VarChar(100)
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted   Boolean           @default(false) @map("is_deleted")
+  assignments AssetAssignment[]
+  repairs     RepairJob[]
+  returns     ReturnRecord[]
+  employees   Employee[]
+
+  @@index([isDeleted], map: "idx_locations_is_deleted")
+  @@map("locations")
+}
+
+model Vendor {
+  id           String              @id @default(uuid()) @db.Uuid
+  code         String              @unique @db.VarChar(50)
+  name         String              @db.VarChar(200)
+  type         VendorType          @default(OTHER)
+  contactEmail String?             @map("contact_email") @db.VarChar(200)
+  contactPhone String?             @map("contact_phone") @db.VarChar(50)
+  notes        String?
+  isActive     Boolean             @default(true) @map("is_active")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted    Boolean             @default(false) @map("is_deleted")
+  repairs      RepairJob[]
+  dispositions DispositionRecord[]
+
+  @@index([isDeleted], map: "idx_vendors_is_deleted")
+  @@map("vendors")
+}
+
+model Employee {
+  id           String            @id @default(uuid()) @db.Uuid
+  employeeId   String?           @unique @map("employee_id") @db.VarChar(50)
+  name         String            @db.VarChar(200)
+  clientId     String?           @map("client_id") @db.Uuid
+  departmentId String?           @map("department_id") @db.Uuid
+  locationId   String?           @map("location_id") @db.Uuid
+  email        String?           @db.VarChar(200)
+  isActive     Boolean           @default(true) @map("is_active")
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted    Boolean           @default(false) @map("is_deleted")
+  assignments  AssetAssignment[]
+  documents    Document[]
+  client       Client?           @relation(fields: [clientId], references: [id])
+  department   Department?       @relation(fields: [departmentId], references: [id])
+  location     Location?         @relation(fields: [locationId], references: [id])
+  user         User?
+
+  @@index([clientId], map: "idx_employees_client")
+  @@index([departmentId], map: "idx_employees_department")
+  @@index([locationId], map: "idx_employees_location")
+  @@index([isDeleted], map: "idx_employees_is_deleted")
+  @@map("employees")
+}
+
+model Asset {
+  id               String              @id @default(uuid()) @db.Uuid
+  lapNo            String              @unique @map("lap_no") @db.VarChar(20)
+  assetCategory    AssetCategory       @map("asset_category")
+  laptopId         String?             @unique @map("laptop_id") @db.VarChar(100)
+  clientId         String?             @map("client_id") @db.Uuid
+  brand            String?             @db.VarChar(100)
+  model            String?             @db.VarChar(100)
+  cpu              String?             @db.VarChar(200)
+  ram              String?             @db.VarChar(20)
+  hdd              String?             @db.VarChar(20)
+  purchaseYear     String?             @map("purchase_year") @db.VarChar(20)
+  warranty         String?             @db.VarChar(100)
+  status           AssetStatus         @default(READY_DISPATCH)
+  statusNote       String?             @map("status_note")
+  fromSource       String?             @map("from_source")
+  sourceChain      Json?               @map("source_chain")
+  accessories      Json?               @default("[]")
+  monitorScreen    String?             @map("monitor_screen") @db.VarChar(100)
+  monitorNo        String?             @map("monitor_no") @db.VarChar(100)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted        Boolean             @default(false) @map("is_deleted")
+  approvalRequests ApprovalRequest[]
+  accessoryItems   AssetAccessory[]
+  assignments      AssetAssignment[]
+  documents        Document[]
+  invoice          Invoice?
+  repairs          RepairJob[]
+  returns          ReturnRecord[]
+  dispositions     DispositionRecord[]
+  specification    AssetSpecification?
+  client           Client?             @relation(fields: [clientId], references: [id])
+
+  @@index([clientId], map: "idx_assets_client")
+  @@index([status], map: "idx_assets_status")
+  @@index([laptopId], map: "idx_assets_laptop_id")
+  @@index([lapNo], map: "idx_assets_lap_no")
+  @@index([clientId, status], map: "idx_assets_client_status")
+  @@index([isDeleted], map: "idx_assets_is_deleted")
+  @@map("assets")
+}
+
+model AssetSpecification {
+  id                String   @id @default(uuid()) @db.Uuid
+  assetId           String   @unique @map("asset_id") @db.Uuid
+  cpu               String?  @db.VarChar(200)
+  ram               String?  @db.VarChar(50)
+  hdd               String?  @db.VarChar(50)
+  purchaseYear      String?  @map("purchase_year") @db.VarChar(20)
+  warranty          String?  @db.VarChar(100)
+  monitorScreen     String?  @map("monitor_screen") @db.VarChar(100)
+  monitorNo         String?  @map("monitor_no") @db.VarChar(100)
+  operatingSystem   String?  @map("operating_system") @db.VarChar(100)
+  specificationMeta Json?    @map("specification_meta")
+  isDeleted         Boolean  @default(false) @map("is_deleted")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  asset             Asset    @relation(fields: [assetId], references: [id])
+
+  @@index([isDeleted], map: "idx_asset_specifications_is_deleted")
+  @@map("asset_specifications")
+}
+
+model AssetAccessory {
+  id           String          @id @default(uuid()) @db.Uuid
+  assetId      String          @map("asset_id") @db.Uuid
+  type         AccessoryType
+  label        String          @db.VarChar(100)
+  serialNumber String?         @map("serial_number") @db.VarChar(100)
+  quantity     Int             @default(1)
+  status       AccessoryStatus @default(AVAILABLE)
+  notes        String?
+  isDeleted    Boolean         @default(false) @map("is_deleted")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  asset        Asset           @relation(fields: [assetId], references: [id])
+
+  @@index([assetId], map: "idx_asset_accessories_asset")
+  @@index([assetId, type], map: "idx_asset_accessories_asset_type")
+  @@index([isDeleted], map: "idx_asset_accessories_is_deleted")
+  @@map("asset_accessories")
+}
+
+model AssetAssignment {
+  id                  String            @id @default(uuid()) @db.Uuid
+  assetId             String            @map("asset_id") @db.Uuid
+  employeeId          String?           @map("employee_id") @db.Uuid
+  departmentId        String?           @map("department_id") @db.Uuid
+  locationId          String?           @map("location_id") @db.Uuid
+  issueDate           DateTime?         @map("issue_date") @db.Date
+  returnDate          DateTime?         @map("return_date") @db.Date
+  station             String?           @db.VarChar(100)
+  fromSource          String?           @map("from_source")
+  accessoriesSnapshot Json?             @map("accessories_snapshot")
+  isActive            Boolean           @default(true) @map("is_active")
+  isDeleted           Boolean           @default(false) @map("is_deleted")
+  returnCondition     ReturnCondition?  @map("return_condition")
+  returnNotes         String?           @map("return_notes")
+  acknowledgedAt      DateTime?         @map("acknowledged_at") @db.Timestamptz(6)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  approvalRequests    ApprovalRequest[]
+  asset               Asset             @relation(fields: [assetId], references: [id])
+  department          Department?       @relation(fields: [departmentId], references: [id])
+  employee            Employee?         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  location            Location?         @relation(fields: [locationId], references: [id])
+  documents           Document[]
+  returnRecord        ReturnRecord?
+
+  @@index([assetId], map: "idx_asset_assignments_asset")
+  @@index([employeeId], map: "idx_asset_assignments_employee")
+  @@index([departmentId], map: "idx_asset_assignments_department")
+  @@index([locationId], map: "idx_asset_assignments_location")
+  @@index([assetId, isActive], map: "idx_asset_assignments_asset_active")
+  @@index([isDeleted], map: "idx_asset_assignments_is_deleted")
+  @@map("asset_assignments")
+}
+
+model RepairJob {
+  id             String       @id @default(uuid()) @db.Uuid
+  assetId        String       @map("asset_id") @db.Uuid
+  vendorId       String?      @map("vendor_id") @db.Uuid
+  locationId     String?      @map("location_id") @db.Uuid
+  issueDesc      String       @map("issue_desc")
+  partsExpected  Json?        @map("parts_expected")
+  partsUsed      String?      @map("parts_used")
+  trackingNumber String?      @map("tracking_number") @db.VarChar(100)
+  sentDate       DateTime?    @map("sent_date") @db.Date
+  receivedDate   DateTime?    @map("received_date") @db.Date
+  status         RepairStatus @default(OPEN)
+  estimatedCost  Decimal?     @map("estimated_cost") @db.Decimal(12, 2)
+  repairCost     Decimal?     @map("repair_cost") @db.Decimal(12, 2)
+  notes          String?
+  createdBy      String?      @map("created_by") @db.VarChar(200)
+  isDeleted      Boolean      @default(false) @map("is_deleted")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  documents      Document[]
+  asset          Asset        @relation(fields: [assetId], references: [id])
+  location       Location?    @relation(fields: [locationId], references: [id])
+  vendor         Vendor?      @relation(fields: [vendorId], references: [id])
+
+  @@index([assetId], map: "idx_asset_repairs_asset")
+  @@index([vendorId], map: "idx_asset_repairs_vendor")
+  @@index([status], map: "idx_asset_repairs_status")
+  @@index([assetId, status], map: "idx_asset_repairs_asset_status")
+  @@index([isDeleted], map: "idx_asset_repairs_is_deleted")
+  @@map("asset_repairs")
+}
+
+model ReturnRecord {
+  id                 String          @id @default(uuid()) @db.Uuid
+  assetId            String          @map("asset_id") @db.Uuid
+  assignmentId       String          @unique @map("assignment_id") @db.Uuid
+  locationId         String?         @map("location_id") @db.Uuid
+  returnDate         DateTime?       @map("return_date") @db.Date
+  condition          ReturnCondition
+  receivedBy         String?         @map("received_by") @db.VarChar(200)
+  notes              String?
+  missingAccessories Json?           @default("[]") @map("missing_accessories")
+  nextStatus         AssetStatus     @map("next_status")
+  createdBy          String?         @map("created_by") @db.VarChar(200)
+  isDeleted          Boolean         @default(false) @map("is_deleted")
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  documents          Document[]
+  asset              Asset           @relation(fields: [assetId], references: [id])
+  assignment         AssetAssignment @relation(fields: [assignmentId], references: [id])
+  location           Location?       @relation(fields: [locationId], references: [id])
+
+  @@index([assetId], map: "idx_asset_returns_asset")
+  @@index([locationId], map: "idx_asset_returns_location")
+  @@index([isDeleted], map: "idx_asset_returns_is_deleted")
+  @@map("asset_returns")
+}
+
+model DispositionRecord {
+  id                String          @id @default(uuid()) @db.Uuid
+  assetId           String          @map("asset_id") @db.Uuid
+  vendorId          String?         @map("vendor_id") @db.Uuid
+  type              DispositionType
+  effectiveDate     DateTime?       @map("effective_date") @db.Date
+  buyerName         String?         @map("buyer_name") @db.VarChar(200)
+  amount            Decimal?        @db.Decimal(12, 2)
+  recoveryAmount    Decimal?        @map("recovery_amount") @db.Decimal(12, 2)
+  invoiceNumber     String?         @map("invoice_number") @db.VarChar(100)
+  certificateNumber String?         @map("certificate_number") @db.VarChar(100)
+  reason            String?
+  notes             String?
+  isDeleted         Boolean         @default(false) @map("is_deleted")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  documents         Document[]
+  asset             Asset           @relation(fields: [assetId], references: [id])
+  vendor            Vendor?         @relation(fields: [vendorId], references: [id])
+
+  @@index([assetId], map: "idx_asset_sales_asset")
+  @@index([type], map: "idx_asset_sales_type")
+  @@index([assetId, type], map: "idx_asset_sales_asset_type")
+  @@index([isDeleted], map: "idx_asset_sales_is_deleted")
+  @@map("asset_sales")
+}
+
+model Invoice {
+  id          String     @id @default(uuid()) @db.Uuid
+  assetId     String     @unique @map("asset_id") @db.Uuid
+  invoiceRef  String?    @map("invoice_ref") @db.VarChar(100)
+  basicAmount Decimal?   @map("basic_amount") @db.Decimal(12, 2)
+  otherAmount Decimal?   @map("other_amount") @db.Decimal(12, 2)
+  totalAmount Decimal?   @map("total_amount") @db.Decimal(12, 2)
+  gstAmount   Decimal?   @map("gst_amount") @db.Decimal(12, 2)
+  billAmount  Decimal?   @map("bill_amount") @db.Decimal(12, 2)
+  paidAmount  Decimal?   @map("paid_amount") @db.Decimal(12, 2)
+  paymentDate DateTime?  @map("payment_date") @db.Date
+  isDeleted   Boolean    @default(false) @map("is_deleted")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  documents   Document[]
+  asset       Asset      @relation(fields: [assetId], references: [id])
+
+  @@index([isDeleted], map: "idx_asset_invoices_is_deleted")
+  @@map("asset_invoices")
+}
+
+model Document {
+  id                String             @id @default(uuid()) @db.Uuid
+  assetId           String?            @map("asset_id") @db.Uuid
+  assignmentId      String?            @map("assignment_id") @db.Uuid
+  employeeId        String?            @map("employee_id") @db.Uuid
+  repairId          String?            @map("repair_id") @db.Uuid
+  returnRecordId    String?            @map("return_record_id") @db.Uuid
+  dispositionId     String?            @map("disposition_id") @db.Uuid
+  invoiceId         String?            @map("invoice_id") @db.Uuid
+  approvalRequestId String?            @map("approval_request_id") @db.Uuid
+  entityType        DocumentEntityType @map("entity_type")
+  title             String             @db.VarChar(200)
+  fileName          String             @map("file_name") @db.VarChar(255)
+  mimeType          String?            @map("mime_type") @db.VarChar(100)
+  storagePath       String             @map("storage_path") @db.VarChar(500)
+  metadata          Json?
+  isDeleted         Boolean            @default(false) @map("is_deleted")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  approvalRequest   ApprovalRequest?   @relation(fields: [approvalRequestId], references: [id])
+  asset             Asset?             @relation(fields: [assetId], references: [id])
+  assignment        AssetAssignment?   @relation(fields: [assignmentId], references: [id])
+  disposition       DispositionRecord? @relation(fields: [dispositionId], references: [id])
+  employee          Employee?          @relation(fields: [employeeId], references: [id])
+  invoice           Invoice?           @relation(fields: [invoiceId], references: [id])
+  repair            RepairJob?         @relation(fields: [repairId], references: [id])
+  returnRecord      ReturnRecord?      @relation(fields: [returnRecordId], references: [id])
+
+  @@index([assetId], map: "idx_asset_documents_asset")
+  @@index([assignmentId], map: "idx_asset_documents_assignment")
+  @@index([employeeId], map: "idx_asset_documents_employee")
+  @@index([repairId], map: "idx_asset_documents_repair")
+  @@index([returnRecordId], map: "idx_asset_documents_return")
+  @@index([dispositionId], map: "idx_asset_documents_disposition")
+  @@index([invoiceId], map: "idx_asset_documents_invoice")
+  @@index([approvalRequestId], map: "idx_asset_documents_approval_request")
+  @@index([entityType], map: "idx_asset_documents_entity_type")
+  @@index([isDeleted], map: "idx_asset_documents_is_deleted")
+  @@map("asset_documents")
+}
+
+model ApprovalRequest {
+  id                String              @id @default(uuid()) @db.Uuid
+  assetId           String?             @map("asset_id") @db.Uuid
+  assignmentId      String?             @map("assignment_id") @db.Uuid
+  requestedByUserId String?             @map("requested_by_user_id") @db.Uuid
+  resolvedByUserId  String?             @map("resolved_by_user_id") @db.Uuid
+  type              ApprovalRequestType
+  status            ApprovalStatus      @default(PENDING)
+  requestedStatus   AssetStatus?        @map("requested_status")
+  reason            String?
+  decisionNote      String?             @map("decision_note")
+  context           Json?
+  resolvedAt        DateTime?           @map("resolved_at") @db.Timestamptz(6)
+  isDeleted         Boolean             @default(false) @map("is_deleted")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  asset             Asset?              @relation(fields: [assetId], references: [id])
+  assignment        AssetAssignment?    @relation(fields: [assignmentId], references: [id])
+  requestedByUser   User?               @relation("ApprovalRequestedBy", fields: [requestedByUserId], references: [id])
+  resolvedByUser    User?               @relation("ApprovalResolvedBy", fields: [resolvedByUserId], references: [id])
+  documents         Document[]
+
+  @@index([assetId], map: "idx_approval_requests_asset")
+  @@index([assignmentId], map: "idx_approval_requests_assignment")
+  @@index([requestedByUserId], map: "idx_approval_requests_requested_by")
+  @@index([resolvedByUserId], map: "idx_approval_requests_resolved_by")
+  @@index([status], map: "idx_approval_requests_status")
+  @@index([isDeleted], map: "idx_approval_requests_is_deleted")
+  @@map("approval_requests")
+}
+
+model Notification {
+  id         String              @id @default(uuid()) @db.Uuid
+  userId     String?             @map("user_id") @db.Uuid
+  emailLogId String?             @unique @map("email_log_id") @db.Uuid
+  entityType AuditEntityType?    @map("entity_type")
+  entityId   String?             @map("entity_id") @db.Uuid
+  channel    NotificationChannel
+  title      String              @db.VarChar(200)
+  message    String
+  payload    Json?
+  status     NotificationStatus  @default(PENDING)
+  readAt     DateTime?           @map("read_at") @db.Timestamptz(6)
+  sentAt     DateTime?           @map("sent_at") @db.Timestamptz(6)
+  isDeleted  Boolean             @default(false) @map("is_deleted")
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  emailLog   EmailLog?           @relation(fields: [emailLogId], references: [id])
+  user       User?               @relation(fields: [userId], references: [id])
+
+  @@index([userId, status], map: "idx_notifications_user_status")
+  @@index([entityType, entityId], map: "idx_notifications_entity")
+  @@index([isDeleted], map: "idx_notifications_is_deleted")
+  @@map("notifications")
+}
+
+model EmailLog {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String?       @map("user_id") @db.Uuid
+  entityType   String        @map("entity_type") @db.VarChar(50)
+  entityId     String?       @map("entity_id") @db.Uuid
+  template     String        @db.VarChar(150)
+  recipient    String        @db.VarChar(200)
+  cc           Json?
+  payload      Json?
+  status       EmailStatus   @default(QUEUED)
+  retryCount   Int           @default(0) @map("retry_count")
+  errorMessage String?       @map("error_message")
+  sentAt       DateTime?     @map("sent_at") @db.Timestamptz(6)
+  isDeleted    Boolean       @default(false) @map("is_deleted")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user         User?         @relation(fields: [userId], references: [id])
+  notification Notification?
+
+  @@index([userId], map: "idx_email_logs_user")
+  @@index([status], map: "idx_email_logs_status")
+  @@index([entityType, entityId], map: "idx_email_logs_entity")
+  @@index([isDeleted], map: "idx_email_logs_is_deleted")
+  @@map("email_logs")
+}
+
+model AuditLog {
+  id         String          @id @default(uuid()) @db.Uuid
+  entityType AuditEntityType @map("entity_type")
+  entityId   String          @map("entity_id") @db.Uuid
+  action     AuditAction
+  changedBy  String?         @map("changed_by") @db.VarChar(200)
+  oldValue   Json?           @map("old_value")
+  newValue   Json?           @map("new_value")
+  notes      String?
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([entityType, entityId], map: "idx_audit_logs_entity")
+  @@index([createdAt(sort: Desc)], map: "idx_audit_logs_created")
+  @@map("audit_logs")
+}
+
+model ImportRun {
+  id           String          @id @default(uuid()) @db.Uuid
+  filename     String?         @db.VarChar(500)
+  workbookHash String?         @map("workbook_hash") @db.Char(64)
+  sheetsFound  Json?           @map("sheets_found")
+  rowsParsed   Int             @default(0) @map("rows_parsed")
+  rowsInserted Int             @default(0) @map("rows_inserted")
+  rowsUpdated  Int             @default(0) @map("rows_updated")
+  rowsSkipped  Int             @default(0) @map("rows_skipped")
+  warnings     Json?
+  errors       Json?
+  status       ImportRunStatus @default(PENDING)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt  DateTime?       @map("completed_at") @db.Timestamptz(6)
+  isDeleted    Boolean         @default(false) @map("is_deleted")
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status], map: "idx_import_runs_status")
+  @@index([workbookHash], map: "idx_import_runs_workbook_hash")
+  @@index([isDeleted], map: "idx_import_runs_is_deleted")
+  @@map("import_runs")
+}
+
+enum AssetStatus {
+  ACTIVE
+  READY_DISPATCH
+  PENDING_CLEARANCE
+  IN_TRANSIT
+  AT_REPAIR
+  REPAIR_PENDING
+  HOLD
+  SOLD
+  LOST
+  DECOMMISSIONED
+  CLIENT_ASSIGNED
+}
+
+enum AssetCategory {
+  STANDARD
+  OLD
+  INVENTORY
+  ALTER_DOMAS
+  REFURB
+}
+
+enum ClientType {
+  INTERNAL
+  CLIENT
+  PARTNER
+}
+
+enum VendorType {
+  REPAIR_PARTNER
+  SUPPLIER
+  BUYER
+  OTHER
+}
+
+enum RepairStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANNOT_REPAIR
+}
+
+enum ReturnCondition {
+  GOOD
+  DAMAGED
+  INCOMPLETE
+}
+
+enum DispositionType {
+  SALE
+  SCRAP
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum ImportRunStatus {
+  PENDING
+  RUNNING
+  COMPLETE
+  FAILED
+}
+
+enum DocumentEntityType {
+  ASSET
+  ASSIGNMENT
+  REPAIR
+  RETURN_RECORD
+  DISPOSITION
+  INVOICE
+  IMPORT_RUN
+  EMPLOYEE
+  VENDOR
+  APPROVAL_REQUEST
+}
+
+enum AuditEntityType {
+  ASSET
+  EMPLOYEE
+  DEPARTMENT
+  LOCATION
+  VENDOR
+  ASSIGNMENT
+  REPAIR
+  RETURN_RECORD
+  DISPOSITION
+  INVOICE
+  DOCUMENT
+  IMPORT_RUN
+  EMAIL_LOG
+  CLIENT
+  ASSET_ACCESSORY
+  ASSET_SPECIFICATION
+  ROLE
+  USER
+  APPROVAL_REQUEST
+  NOTIFICATION
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  UPSERT
+  ASSIGN
+  RETURN
+  REPAIR
+  REPAIR_COMPLETE
+  SELL
+  SCRAP
+  IMPORT
+  ARCHIVE
+  REQUEST_APPROVAL
+  APPROVE
+  REJECT
+  NOTIFY
+}
+
+enum AccessoryType {
+  BAG
+  CHARGER
+  MOUSE
+  SSD
+  MONITOR
+  HEADSET
+  KEYPAD
+  DOCK
+  WEBCAM
+  OTHER
+}
+
+enum AccessoryStatus {
+  AVAILABLE
+  ISSUED
+  RETURNED
+  MISSING
+  DAMAGED
+}
+
+enum ApprovalRequestType {
+  CLEARANCE
+  ASSIGNMENT
+  REPAIR
+  DISPOSITION
+  ACCESSORY_EXCEPTION
+  OTHER
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  READ
+  FAILED
+  DISMISSED
+}
